@@ -18,6 +18,7 @@ import edu.pe.utp.grupo3.hoteldescansoeterno.repository.UsuarioRepository;
 import java.util.List;
 
 
+@Service
 public class ClienteService {
 
     public static final String ROL_CLIENTE = "ROLE_CLIENTE";
