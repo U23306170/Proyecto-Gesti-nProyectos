@@ -11,4 +11,5 @@ import edu.pe.utp.grupo3.hoteldescansoeterno.model.Usuario;
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     Optional<Usuario> findByUsername(String userName);
+    boolean existsByUsername(String username);
 }

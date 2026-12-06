@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/base}"
+      lang="es">
+<head>
+    <title>Mis reservas — Hotel Fairfield by Marriott Lima Miraflores</title>
+</head>
+<body>
+<div layout:fragment="content">
+
+    <section class="container my-5">
+
+        <!-- Alertas flash -->
+        <div class="alert alert-success alert-dismissible fade show mb-3 d-flex align-items-center gap-2"
+             th:if="${mensajeExito != null}">
+            <i class="bi bi-check-circle-fill"></i>
+            <span th:text="${mensajeExito}"></span>
+            <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert"></button>
+        </div>
+        <div class="alert alert-danger alert-dismissible fade show mb-3 d-flex align-items-center gap-2"
+             th:if="${mensajeError != null}">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <span th:text="${mensajeError}"></span>
+            <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert"></button>
+        </div>
+
+        <!-- Encabezado -->
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+                <h2 class="fw-bold border-start border-4 border-primary ps-3 mb-0">
+                    <i class="bi bi-calendar-check me-2"></i>Mis reservas
+                </h2>
+                <p class="text-muted ms-3 mb-0">
+                    Huésped: <strong th:text="${nombreHuesped}"></strong>
+                </p>
+            </div>
+            <button class="btn btn-primary"
+                    data-bs-toggle="modal" data-bs-target="#modalNuevaReserva">
+                <i class="bi bi-plus-circle me-2"></i>Nueva reserva
+            </button>
+        </div>
+
+        <!-- Solo las reservas de esta cuenta (las filtra el servidor) -->
+        <div class="table-responsive">
+            <table class="table table-striped table-hover table-bordered align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>#</th>
+                        <th>Habitación</th>
+                        <th>Entrada</th>
+                        <th>Salida</th>
+                        <th>Noches</th>
+                        <th>Total</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="r : ${reservas}">
+                        <td><small class="text-muted" th:text="'#' + ${r.id}"></small></td>
+                        <td th:text="${r.habitacionNumero} + ' — ' + ${r.habitacionTipo}"></td>
+                        <td th:text="${r.fechaEntradaDisplay}"></td>
+                        <td th:text="${r.fechaSalidaDisplay}"></td>
+                        <td th:text="${r.noches}"></td>
+                        <td><strong th:text="${r.totalFormatted}"></strong></td>
+                        <td>
+                            <span class="badge rounded-pill"
+                                  th:classappend="${r.estadoBadgeClass}"
+                                  th:text="${r.estadoDisplay}"></span>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(reservas)}">
+                        <td colspan="7" class="text-center text-muted py-4">
+                            Aún no tienes reservas. Usa "Nueva reserva" para crear la primera.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- ========== MODAL: NUEVA RESERVA ========== -->
+    <div class="modal fade" id="modalNuevaReserva" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title"><i class="bi bi-calendar-plus me-2"></i>Nueva reserva</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <!--
+                    No hay campo de huésped, estado, noches ni total:
+                    el servidor usa tu sesión y calcula el resto.
+                -->
+                <form th:action="@{/mis-reservas/registrar}" method="post"
+                      id="formNuevaReserva" class="needs-validation" novalidate>
+                    <div class="modal-body">
+                        <div class="row g-3">
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">
+                                    Habitación <span class="text-danger">*</span>
+                                </label>
+                                <select class="form-select" id="selectHab" name="habitacionId"
+                                        onchange="calcularTotal()" required>
+                                    <option value="">Seleccionar habitación...</option>
+                                    <option th:each="h : ${habitacionesDisponibles}"
+                                            th:value="${h.id}"
+                                            th:text="${h.selectLabel}"
+                                            th:attr="data-precio=${h.precio}"></option>
+                                </select>
+                                <div class="invalid-feedback">Selecciona una habitación.</div>
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">
+                                    Fecha de entrada <span class="text-danger">*</span>
+                                </label>
+                                <input type="date" class="form-control" id="fechaEntrada"
+                                       name="fechaEntrada" oninput="ajustarSalida(); calcularTotal()" required>
+                                <div class="invalid-feedback">Elige una fecha de entrada (hoy o posterior).</div>
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold">
+                                    Fecha de salida <span class="text-danger">*</span>
+                                </label>
+                                <input type="date" class="form-control" id="fechaSalida"
+                                       name="fechaSalida" oninput="calcularTotal()" required>
+                                <div class="invalid-feedback">La salida debe ser posterior a la entrada.</div>
+                            </div>
+
+                            <!-- Solo informativo: el servidor lo vuelve a calcular -->
+                            <div class="col-6">
+                                <label class="form-label fw-semibold">N° noches</label>
+                                <input type="text" class="form-control bg-light" id="nochesDisplay"
+                                       value="0" readonly tabindex="-1">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-semibold">Total estimado</label>
+                                <input type="text" class="form-control bg-light fw-bold text-success"
+                                       id="totalDisplay" value="S/ 0.00" readonly tabindex="-1">
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Observaciones</label>
+                                <textarea class="form-control" name="observaciones" rows="2"
+                                          maxlength="300"
+                                          placeholder="Ej: llegada tardía, cama adicional..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                            <i class="bi bi-x me-1"></i>Cancelar
+                        </button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-circle me-1"></i>Confirmar reserva
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<th:block layout:fragment="scripts">
+<script>
+    function hoyISO() {
+        const hoy = new Date();
+        return new Date(hoy.getTime() - hoy.getTimezoneOffset() * 60000)
+            .toISOString().slice(0, 10);
+    }
+
+    function sumarDias(iso, dias) {
+        const d = new Date(iso + 'T00:00:00');
+        d.setDate(d.getDate() + dias);
+        return d.getFullYear() + '-'
+            + String(d.getMonth() + 1).padStart(2, '0') + '-'
+            + String(d.getDate()).padStart(2, '0');
+    }
+
+    // La salida no puede ser antes que (entrada + 1 día)
+    function ajustarSalida() {
+        const entrada = document.getElementById('fechaEntrada').value;
+        const salida  = document.getElementById('fechaSalida');
+        salida.min = entrada ? sumarDias(entrada, 1) : sumarDias(hoyISO(), 1);
+    }
+
+    function calcularTotal() {
+        const entrada = document.getElementById('fechaEntrada').value;
+        const salida  = document.getElementById('fechaSalida').value;
+        const opt     = document.getElementById('selectHab').selectedOptions[0];
+        const precio  = parseFloat((opt && opt.dataset.precio) || '0');
+
+        let noches = 0;
+        if (entrada && salida) {
+            const diff = (new Date(salida + 'T00:00:00')
+                        - new Date(entrada + 'T00:00:00')) / 86400000;
+            noches = diff > 0 ? diff : 0;
+        }
+        document.getElementById('nochesDisplay').value = noches;
+        document.getElementById('totalDisplay').value  = 'S/ ' + (noches * precio).toFixed(2);
+
+        // Validación visual: salida posterior a entrada
+        document.getElementById('fechaSalida')
+            .setCustomValidity(entrada && salida && noches === 0
+                ? 'La salida debe ser posterior a la entrada.' : '');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('fechaEntrada').min = hoyISO();
+        ajustarSalida();
+    });
+</script>
+</th:block>
+</body>
+</html>

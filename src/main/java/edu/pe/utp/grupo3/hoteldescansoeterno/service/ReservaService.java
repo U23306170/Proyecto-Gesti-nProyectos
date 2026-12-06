@@ -30,6 +30,15 @@ public class ReservaService {
         return mapper.toDTOListRes(reservaRepository.findAllConRelaciones());
     }
 
+   
+    @Transactional(readOnly = true)
+    public List<ReservaDTO> listarPorHuesped(Long huespedId) {
+        return mapper.toDTOListRes(
+            reservaRepository.findByHuespedId(huespedId).stream()
+                .sorted((a, b) -> b.getId().compareTo(a.getId()))
+                .toList());
+    }
+
     @Transactional(readOnly = true)
     public ReservaDTO buscarPorId(Long id) {
         return mapper.toDTO(reservaRepository.findById(id)
@@ -47,14 +56,14 @@ public class ReservaService {
             .orElseThrow(() -> new RecursoNoEncontradoException(
                 "Habitación no encontrada"));
 
-        // Regla de negocio: habitación debe estar disponible
+        
         if (!habitacion.isDisponible()) {
             throw new ReglaNegocioException(
                 "La habitación " + habitacion.getNumero()
                 + " no está disponible en este momento.");
         }
 
-        // Regla de negocio: no fechas pasadas
+       
         LocalDate hoy = LocalDate.now();
         if (dto.getFechaEntrada().isBefore(hoy)) {
             throw new ReglaNegocioException(
@@ -65,13 +74,13 @@ public class ReservaService {
                 "La fecha de salida no puede ser anterior a hoy.");
         }
 
-        // Regla de negocio: fechas válidas
+        
         if (!dto.getFechaSalida().isAfter(dto.getFechaEntrada())) {
             throw new ReglaNegocioException(
                 "La fecha de salida debe ser posterior a la fecha de entrada.");
         }
 
-        // Regla de negocio: sin conflicto de fechas
+       
         if (reservaRepository.existeConflictoFechas(
                 habitacion.getId(),
                 dto.getFechaEntrada(),
@@ -90,14 +99,7 @@ public class ReservaService {
         );
         reservaRepository.save(reserva);
 
-        // Nota: NO marcamos la habitación como "Ocupada" aquí.
-        // El campo "estado" de Habitacion representa disponibilidad
-        // administrativa (Disponible / Mantenimiento), no la ocupación
-        // de fechas puntuales. La disponibilidad por fecha ya se valida
-        // arriba con existeConflictoFechas() y se muestra en el
-        // calendario (endpoint /habitaciones/{id}/fechas-ocupadas).
-        // Así, una habitación con reservas futuras sigue apareciendo
-        // como "Disponible" para otras fechas libres.
+       
     }
 
     @Transactional
@@ -117,7 +119,7 @@ public class ReservaService {
         }
         reservaRepository.save(reserva);
 
-        // Liberar habitación
+       
         Habitacion hab = reserva.getHabitacion();
         hab.setEstado("Disponible");
         habitacionRepository.save(hab);

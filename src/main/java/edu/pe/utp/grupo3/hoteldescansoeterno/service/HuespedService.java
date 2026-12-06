@@ -32,7 +32,11 @@ public class HuespedService {
     }
 
     @Transactional
-    public void registrar(HuespedDTO dto) {
+    public Huesped registrar(HuespedDTO dto) {
+        // Un registro siempre crea un huésped nuevo: nunca debe actualizar
+        // uno existente aunque el formulario traiga un id manipulado.
+        dto.setId(null);
+
         // Tercera capa: regla de negocio DNI duplicado
         if (repository.existsByDni(dto.getDni())) {
             throw new ReglaNegocioException(
@@ -53,7 +57,7 @@ public class HuespedService {
                 "Ya existe un huésped registrado con el teléfono: " + dto.getTelefono());
         }
 
-        repository.save(mapper.toEntity(dto));
+        return repository.save(mapper.toEntity(dto));
     }
 
     @Transactional
@@ -102,11 +106,14 @@ public class HuespedService {
 
     @Transactional
     public void actualizar(HuespedDTO dto) {
-        repository.findById(dto.getId())
+        Huesped existente = repository.findById(dto.getId())
             .orElseThrow(() -> new RecursoNoEncontradoException(
                 "Huésped no encontrado: " + dto.getId()));
         if (dto.getEmail()    != null && dto.getEmail().isBlank())    dto.setEmail(null);
         if (dto.getTelefono() != null && dto.getTelefono().isBlank()) dto.setTelefono(null);
-        repository.save(mapper.toEntity(dto));
+        Huesped actualizado = mapper.toEntity(dto);
+        // Conservar la cuenta de acceso vinculada (el mapper no la conoce)
+        actualizado.setUsuario(existente.getUsuario());
+        repository.save(actualizado);
     }
 }
