@@ -37,59 +37,61 @@ public class SecurityConfig {
                 )
                 .authorizeHttpRequests(auth -> auth
                         // Rutas públicas — accesibles sin login
-                        .requestMatchers("/habitaciones/**","/nosotros","/login", "/css/**", "/js/**", "/img/**", "/").permitAll()
+                        // /registro = autoregistro de clientes; /reservar = redirige según el rol
+                        .requestMatchers("/habitaciones/**","/nosotros","/login","/registro","/reservar", "/css/**", "/js/**", "/img/**", "/").permitAll()
                         // Endpoint publico de login JWT
                         .requestMatchers("/api/auth/**").permitAll()
                         // API REST protegida con JWT - solo ADMIN
                         .requestMatchers("/api/**").hasRole("ADMIN")
-                        .requestMatchers(
-                                "/huespedes/editar/**"
-                        ).hasAnyRole("ADMIN","RECEPCIONISTA")
-                        .requestMatchers(
-                                "/reservas/registrar"
-                        ).hasAnyRole("ADMIN","RECEPCIONISTA")
-                        .requestMatchers(
-                                "/reservas/anular"
-                        ).hasRole("ADMIN")
 
-                        // Todo lo demás requiere que el usuario esté autenticado
+                        // Área del cliente externo: solo CLIENTE (mínimo privilegio)
+                        .requestMatchers("/mis-reservas/**").hasRole("CLIENTE")
+
+                        // Gestión interna: el cliente NO entra a nada de esto
+                        .requestMatchers("/huespedes/**").hasAnyRole("ADMIN","RECEPCIONISTA")
+                        .requestMatchers("/reservas/anular").hasRole("ADMIN")
+                        .requestMatchers("/reservas/**").hasAnyRole("ADMIN","RECEPCIONISTA")
+
+                      
                         .anyRequest().authenticated()
                 )
                 .formLogin(form -> form
-                        // URL GET donde vive el formulario de login
+                        
                         .loginPage("/login")
-                        // URL POST que Spring Security procesa automáticamente
-                        // No se necesita @PostMapping en ningún Controller
+                        
                         .loginProcessingUrl("/login")
-                        // Después de login exitoso → redirigir a /productos
-                        .defaultSuccessUrl("/reservas", true)
-                        // Si las credenciales fallan → /login?error
+                        
+                        .successHandler((request, response, authentication) -> {
+                            boolean personal = authentication.getAuthorities().stream()
+                                    .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")
+                                            || a.getAuthority().equals("ROLE_RECEPCIONISTA"));
+                            response.sendRedirect(request.getContextPath()
+                                    + (personal ? "/reservas" : "/mis-reservas"));
+                        })
+                   
                         .failureUrl("/login?error")
                         .permitAll()
                 )
                 .logout(logout -> logout
-                        // Spring procesa el POST /logout automáticamente
+                       
                         .logoutUrl("/logout")
-                        // Después del logout → /login?logout
+                     
                         .logoutSuccessUrl("/login?logout")
                         .permitAll()
                 )
-                // Usuario logueado sin permiso → página personalizada en lugar de 403 genérico
+              
                 .exceptionHandling(ex -> ex
                         .accessDeniedPage("/acceso-denegado")
                 )
-                // CSRF desactivado solo para la API REST
-                // Las vistas web siguen teniendo CSRF activo via th:action
+                
                 .csrf(csrf -> csrf
                         .ignoringRequestMatchers("/api/**")
                 )
-                // La sesión sigue activa para las vistas Thymeleaf
-                // La API REST usa tokens stateless
+               
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
                 )
-                // Agregar el filtro JWT ANTES del filtro de username/password
-                // Para que si viene un token válido, el usuario ya esté en el SecurityContext
+                
                 .addFilterBefore(
                         jwtAuthenticationFilter,
                         UsernamePasswordAuthenticationFilter.class

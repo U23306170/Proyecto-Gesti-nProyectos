@@ -37,6 +37,12 @@ public class Huesped {
     @OneToMany(mappedBy = "huesped", fetch = FetchType.LAZY)
     private List<Reserva> reservas = new ArrayList<>();
 
+    // Cuenta de acceso del huésped (solo los clientes que se registraron
+    // por su cuenta; los huéspedes creados por recepción no tienen usuario).
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "usuario_id", unique = true)
+    private Usuario usuario;
+
     public Huesped() {
     }
 
@@ -126,6 +132,14 @@ public class Huesped {
 
     public void setEstado(String e) {
         this.estado = e;
+    }
+
+    public Usuario getUsuario() {
+        return usuario;
+    }
+
+    public void setUsuario(Usuario usuario) {
+        this.usuario = usuario;
     }
 
     public List<Reserva> getReservas() {

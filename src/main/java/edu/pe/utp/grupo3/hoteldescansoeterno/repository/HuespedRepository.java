@@ -14,6 +14,8 @@ import java.util.Optional;
 public interface HuespedRepository extends JpaRepository<Huesped, Long> {
 
     Optional<Huesped> findByDni(String dni);
+    // Huésped asociado a la cuenta (username) que inició sesión
+    Optional<Huesped> findByUsuarioUsername(String username);
     boolean existsByDni(String dni);
     boolean existsByDniAndIdNot(String dni, Long id);
     boolean existsByEmail(String email);
